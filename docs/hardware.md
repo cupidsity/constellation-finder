@@ -15,10 +15,14 @@
 
 ### 20-pin header
 
+1.27 mm pitch, half the spacing of normal 2.54 mm jumper wires. Standard
+Dupont jumpers don't fit: use 1.27 mm female jumpers / a 2x10 1.27 mm ribbon
+cable, or solder thin (28-30 AWG) wire straight to the pins.
+
 | label | GPIO | notes |
 |---|---|---|
-| 13 | GPIO13 | free |
-| 12 | GPIO12 | free |
+| 13 | GPIO13 | **BNO085 INT** |
+| 12 | GPIO12 | **BNO085 RST** |
 | RXD | GPIO44 | UART0 RX, **GPS TX goes here** |
 | TXD | GPIO43 | UART0 TX, **GPS RX goes here** |
 | GND | - | ground |
@@ -38,8 +42,8 @@
 | GND | - | ground |
 | 5V | - | USB 5V |
 
-Free after our wiring: GPIO1, 3, 12, 13 (and 14/16/17 if the TF card
-isn't used).
+Free after our wiring: GPIO1 and 3 (and 14/16/17 if the TF card isn't
+used).
 
 ### pins used inside the board (don't reuse)
 
@@ -56,9 +60,18 @@ isn't used).
 
 - accelerometer + gyroscope + **magnetometer**, with sensor fusion on the chip
 - rotation vector output gives heading and tilt directly
-- I2C address 0x4A or 0x4B depending on the breakout (Adafruit defaults to
-  0x4A); confirm with the I2C scan
+- I2C address **0x4B** on this breakout (confirmed with the I2C scan)
+- RST has no pull-up on this breakout: firmware must drive GPIO12 high or the
+  sensor stays in reset and doesn't answer
+- after a reset it needs ~300 ms before it answers on I2C. The Adafruit
+  library's own reset only waits ~10 ms, so we reset it ourselves
+  (`Adafruit_BNO08x bno(-1)` plus a manual RST pulse and 300 ms wait)
+- library: **Adafruit BNO08x** works. The SparkFun BNO08x library started the
+  sensor but then got stuck in a "could not enable report / was reset" loop
 - runs on 3.3V
+- known issue: Adafruit lists the BNO08x as unreliable over I2C with the
+  ESP32 / ESP32-S3 (it uses clock stretching and sometimes needs a reset).
+  That's why RST and INT are wired too; UART mode is the fallback
 - why it's needed: the board's own QMI8658 is accelerometer + gyroscope only.
   Without a magnetometer there's no compass heading, and heading is what tells
   you which way to turn.
@@ -69,8 +82,9 @@ isn't used).
 - input 3.3-5V
 - 115200 baud, u-blox (UBX) output protocol, up to 10 Hz
 - 4-pin SH1.0 cable included; power and PPS LEDs on the board
-- if it only sends UBX (not NMEA text), parse it with the SparkFun u-blox
-  GNSS library instead of an NMEA-only parser. Check in the GPS bench test.
+- confirmed: it sends standard NMEA text ($GNGGA, $GNRMC, ...) at 115200, so
+  a normal NMEA parser like TinyGPSPlus works
+- confirmed: runs fine on 3V3 (3D fix with 7 satellites on the bench)
 
 ## power plan
 
@@ -78,7 +92,7 @@ These were the open questions in the original plan:
 
 | question | answer |
 |---|---|
-| enough free GPIO? | yes. GPS on the header UART, BNO085 on the shared I2C bus, four pins still free |
+| enough free GPIO? | yes. GPS on the header UART, BNO085 on the shared I2C bus plus GPIO12/13, two pins still free |
 | battery charging? | built in, through the MX1.25 BAT header. No separate charging module |
 | 5V for the GPS? | not needed. The M100 Mini takes 3.3-5V, so it runs from 3V3, which works on USB and on battery. No boost converter |
 
