@@ -2,6 +2,34 @@
 
 Newest first.
 
+## 2026-12-14: BNO085 steady over UART
+
+- Rewired: PS1 to 3V3, sensor SDA to GPIO1, sensor SCL to GPIO3.
+- `02_imu_uart`: all 100 readings arrive every 5 s, 0 restarts, and yaw,
+  pitch and roll follow the sensor as it moves. Over I2C it never lasted more
+  than a few seconds.
+- Accuracy still 0: the compass needs its figure-8 calibration next.
+
+## 2026-12-14: BNO085 freezes over I2C, switching to UART
+
+- With the sensor moving, readings stopped after a few seconds every time
+  (yaw changed, then nothing). A 1 s watchdog that restarted the sensor never
+  got it back: `begin` failed over and over.
+- Not the wiring: a fresh I2C scan right after still finds it at 0x4B.
+- Two causes:
+  - the BNO085 stretches the I2C clock in a way the ESP32-S3's I2C hardware
+    doesn't handle. Adafruit lists ESP32 and ESP32-S3 as chips it doesn't work
+    well with over I2C, and suggests UART or SPI instead.
+  - the restart was broken too: the Adafruit library keeps one session open,
+    so `begin` can't succeed again until `sh2_close()` is called.
+- Fix: UART mode. PS1 to 3V3, sensor SDA to GPIO1, sensor SCL to GPIO3, RST
+  stays on GPIO12. That also takes the BNO085 off the board's I2C bus, so a
+  stuck sensor can't take the touchscreen and RTC down with it.
+- New sketch `02_imu_uart`: opens UART2 on GPIO1/3 at 3 Mbaud (pins set by
+  hand, because the core's default pins for UART2 on the S3 are the USB pins),
+  checks the sensor is sending before starting the library, closes the old
+  session before a restart, and prints readings per 5 s.
+
 ## 2026-12-14: BNO085 orientation data flowing
 
 - SparkFun BNO08x library: sensor starts, then loops on "could not enable the

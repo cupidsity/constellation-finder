@@ -34,16 +34,15 @@ cable, or solder thin (28-30 AWG) wire straight to the pins.
 | 17 | GPIO17 | also TF card MOSI |
 | 16 | GPIO16 | also TF card MISO |
 | 14 | GPIO14 | also TF card SCLK |
-| 3 | GPIO3 | free (strapping pin: don't hold it high/low at boot) |
-| 1 | GPIO1 | free |
+| 3 | GPIO3 | **BNO085 SCL** (board TX in UART mode). Strapping pin, fine as an output |
+| 1 | GPIO1 | **BNO085 SDA** (board RX in UART mode) |
 | 0 | GPIO0 | BOOT button, avoid |
 | DP | GPIO20 | USB D+, leave alone (flashing + serial) |
 | DN | GPIO19 | USB D-, leave alone |
 | GND | - | ground |
 | 5V | - | USB 5V |
 
-Free after our wiring: GPIO1 and 3 (and 14/16/17 if the TF card isn't
-used).
+Free after our wiring: 14/16/17, only if the TF card isn't used.
 
 ### pins used inside the board (don't reuse)
 
@@ -60,18 +59,27 @@ used).
 
 - accelerometer + gyroscope + **magnetometer**, with sensor fusion on the chip
 - rotation vector output gives heading and tilt directly
-- I2C address **0x4B** on this breakout (confirmed with the I2C scan)
+- runs in **UART mode** (PS1 high) on GPIO1/3 at 3 Mbaud: steady 20 readings
+  per second with no restarts. See [wiring](wiring.md)
+- over I2C (address 0x4B on this breakout) it froze after a few seconds every
+  time. Adafruit lists the BNO08x as not working well over I2C with the
+  ESP32 / ESP32-S3 (clock stretching)
 - RST has no pull-up on this breakout: firmware must drive GPIO12 high or the
-  sensor stays in reset and doesn't answer
-- after a reset it needs ~300 ms before it answers on I2C. The Adafruit
-  library's own reset only waits ~10 ms, so we reset it ourselves
-  (`Adafruit_BNO08x bno(-1)` plus a manual RST pulse and 300 ms wait)
-- library: **Adafruit BNO08x** works. The SparkFun BNO08x library started the
-  sensor but then got stuck in a "could not enable report / was reset" loop
+  sensor stays in reset
+- after a reset it needs ~300 ms to boot. The Adafruit library's own reset
+  only waits ~10 ms, so we reset it ourselves (`Adafruit_BNO08x bno(-1)` plus
+  a manual RST pulse and 300 ms wait)
+- library: **Adafruit BNO08x**. Gotchas found so far:
+  - its UART read waits forever when no bytes arrive: only call
+    `getSensorEvent()` when `IMU.available()`, and check the sensor is sending
+    before `begin_UART()`
+  - it keeps one session open: call `sh2_close()` before starting it again
+  - open UART2 with explicit pins before `begin_UART()`. The library calls
+    `begin(3000000)` without pins, and the core's default UART2 pins on the
+    S3 are GPIO19/20, the USB pins
+- the SparkFun BNO08x library started the sensor but then got stuck in a
+  "could not enable report / was reset" loop (over I2C)
 - runs on 3.3V
-- known issue: Adafruit lists the BNO08x as unreliable over I2C with the
-  ESP32 / ESP32-S3 (it uses clock stretching and sometimes needs a reset).
-  That's why RST and INT are wired too; UART mode is the fallback
 - why it's needed: the board's own QMI8658 is accelerometer + gyroscope only.
   Without a magnetometer there's no compass heading, and heading is what tells
   you which way to turn.
@@ -92,7 +100,7 @@ These were the open questions in the original plan:
 
 | question | answer |
 |---|---|
-| enough free GPIO? | yes. GPS on the header UART, BNO085 on the shared I2C bus plus GPIO12/13, two pins still free |
+| enough free GPIO? | yes. GPS on the header UART (43/44), BNO085 on UART2 (GPIO1/3) plus GPIO12/13. 14/16/17 stay free if the TF card isn't used |
 | battery charging? | built in, through the MX1.25 BAT header. No separate charging module |
 | 5V for the GPS? | not needed. The M100 Mini takes 3.3-5V, so it runs from 3V3, which works on USB and on battery. No boost converter |
 

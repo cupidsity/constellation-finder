@@ -4,25 +4,25 @@ Both sensors run off the board's 3V3 pin. Nothing connects to 5V.
 
 ## BNO085 to the board header
 
-| BNO085 | board header |
-|---|---|
-| VIN | 3V3 (shared with the GPS) |
-| GND | GND |
-| SDA | SDA (GPIO11) |
-| SCL | SCL (GPIO10) |
-| RST | 12 (GPIO12) |
-| INT | 13 (GPIO13) |
+The BNO085 runs in **UART mode** (since 2026-12-14). Over I2C it froze every
+few seconds on the ESP32-S3.
 
-- shares the I2C bus with the onboard touch, IMU and RTC, which already have
-  pull-ups on the board
-- INT is wired but currently unused: the Adafruit library polls instead.
-- RST and INT are not strictly required, but wire them. Adafruit lists the
-  BNO08x as unreliable over I2C with the ESP32 / ESP32-S3 (clock stretching),
-  and the libraries use RST to recover the sensor and INT to read it only
-  when it has data
-- on an Adafruit breakout, leave P0/P1 unconnected: I2C is the default mode
-- fallback if I2C stays flaky: the BNO085's UART mode on a free pin
-  (GPIO1 or 3), no re-soldering needed if the full pin strip is on
+| BNO085 | board header | job in UART mode |
+|---|---|---|
+| VIN | 3V3 (shared with the GPS) | power |
+| GND | GND | ground |
+| PS1 | 3V3 | PS1 high + PS0 low selects UART |
+| SDA | 1 (GPIO1) | sensor TX, board receives |
+| SCL | 3 (GPIO3) | sensor RX, board sends |
+| RST | 12 (GPIO12) | reset, driven by the firmware |
+| INT | 13 (GPIO13) | wired, unused in UART mode |
+
+- leave PS0 low (it's pulled low on the breakout)
+- the mode pins are read at reset, so the firmware's RST pulse picks up the
+  mode even without a power cycle
+- the sensor is no longer on the board's I2C bus, so a stuck sensor can't
+  block the touchscreen, RTC or IO expander
+- UART speed is fixed at 3,000,000 baud
 
 ## M100 Mini GPS to the board header
 
@@ -54,25 +54,28 @@ Both sensors run off the board's 3V3 pin. Nothing connects to 5V.
 | address | device |
 |---|---|
 | 0x20 | IO expander (onboard) |
-| **0x4B** | **BNO085** |
+| 0x4B | BNO085 (only while it was on I2C; it's on UART now) |
 | 0x51 | PCF85063 RTC (onboard) |
 | 0x53 | SPD2010 touch (onboard) |
 | 0x6B | QMI8658 IMU (onboard) |
 | 0x7E | onboard (also answers) |
 
-The BNO085 only answers once its RST pin is driven high: this breakout has no
+The BNO085 only runs once its RST pin is driven high: this breakout has no
 pull-up on RST, so every sketch must set GPIO12 as an output and hold it high.
 
 ## pin constants for the firmware
 
 ```cpp
-// I2C, shared with the onboard touch / IMU / RTC
+// I2C, onboard touch / IMU / RTC / IO expander
 #define PIN_SDA 11
 #define PIN_SCL 10
 
-// BNO085 control lines
-#define BNO_RST 12
-#define BNO_INT 13
+// BNO085 on UART2 (HardwareSerial IMU(2))
+#define BNO_RX   1         // board RX <- sensor SDA (its TX)
+#define BNO_TX   3         // board TX -> sensor SCL (its RX)
+#define BNO_RST  12
+#define BNO_INT  13        // wired, unused in UART mode
+#define BNO_BAUD 3000000
 
 // GPS on the header UART
 #define GPS_RX   44   // board RX  <- GPS TX

@@ -7,7 +7,8 @@ Espressif). Bench-test one part at a time, then build the app.
 |---|---|---|
 | `00_i2c_scan` | every I2C device answers, including the BNO085 | passed: BNO085 at 0x4B |
 | `01_gps_raw` | GPS data arrives at 115200 baud; then a fix and UTC time | passed: NMEA, 3D fix, 7 satellites |
-| `02_imu` | BNO085 rotation vector gives heading and pitch | data flowing (Adafruit BNO08x library); movement + calibration check next |
+| `02_imu` | BNO085 rotation vector over I2C | works for a few seconds, then freezes (BNO085 I2C + ESP32-S3 problem); kept for reference |
+| `02_imu_uart` | same test with the BNO085 in UART mode | passed: 100 readings per 5 s, 0 restarts, follows movement. Compass calibration next |
 | `03_display` | touchscreen draws and reads touches (start from Waveshare's demo) | |
 | `app/` | the constellation finder itself | |
 
