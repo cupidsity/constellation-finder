@@ -12,6 +12,11 @@
   stays on while charging and goes off when full
 - separate header for a rechargeable RTC backup battery
 - docs: https://docs.waveshare.com/ESP32-S3-Touch-LCD-1.46
+- display driver: "GFX Library for Arduino" (1.7.0), `Arduino_SPD2010` over
+  QSPI: CS 21, SCK 40, D0 46, D1 45, D2 42, D3 41. Backlight on GPIO5 (high =
+  on). The LCD reset sits on the IO expander and isn't needed at boot
+- a full-screen canvas is 412x412x2 bytes = 330 KB, so it lives in PSRAM:
+  Tools > PSRAM must be **OPI PSRAM** or `begin()` fails
 
 ### 20-pin header
 
@@ -80,6 +85,15 @@ Free after our wiring: 14/16/17, only if the TF card isn't used.
 - the SparkFun BNO08x library started the sensor but then got stuck in a
   "could not enable report / was reset" loop (over I2C)
 - runs on 3.3V
+- heading: the default frame is X = east, Y = north, Z = up. The firmware
+  takes the heading of the Y axis straight from the quaternion
+  (east = 2(ij - rk), north = 1 - 2(i^2 + k^2), heading = atan2(east, north)),
+  which stays right when the sensor is tilted or upside down. The Euler yaw
+  flips by 180 degrees upside down. Only trustworthy once accuracy reaches
+  2-3 (figure-8 calibration)
+- calibrate with the sensor fixed to the board: the board's speaker magnet
+  moves with it in the finished device, so calibration only cancels it out
+  if they move together. Keep laptops and other metal away while testing
 - why it's needed: the board's own QMI8658 is accelerometer + gyroscope only.
   Without a magnetometer there's no compass heading, and heading is what tells
   you which way to turn.

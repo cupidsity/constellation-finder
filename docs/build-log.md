@@ -2,6 +2,29 @@
 
 Newest first.
 
+## 2026-12-16: compass calibrated, first graphics on the screen
+
+- Accuracy kept falling back to 0. Three separate causes:
+  - every upload or board restart reset the sensor's calibration. Fix: the
+    sketch now saves it to the sensor (`sh2_saveDcdNow()`) once accuracy has
+    been 3 for 3 seconds
+  - the sensor dangled on its wires next to the board's speaker magnet and
+    the laptop. Fix: tape it to the board so they move together, and test
+    away from the laptop
+  - it was lying upside down, which flips the Euler yaw by 180 degrees. Fix:
+    the heading now comes straight from the quaternion (where the Y axis
+    points), so it's right at any tilt
+- Result: accuracy 3, and pointing the Y arrow north reads N, matching a
+  phone compass.
+- `03_compass`: first graphics. A dial with N/E/S/W that turns with the
+  sensor, a fixed pink pointer, the heading in big numbers, tilt, and three
+  calibration dots. Arduino_GFX ("GFX Library for Arduino" 1.7.0) has an
+  SPD2010 driver; the whole frame is drawn in a PSRAM canvas and pushed over
+  QSPI about 25 times a second. Fonts are FreeSans from Arduino_GFX's font
+  pack.
+- Next: point the device at the sky and have it name the constellation, and
+  guide you to one you pick.
+
 ## 2026-12-14: BNO085 steady over UART
 
 - Rewired: PS1 to 3V3, sensor SDA to GPIO1, sensor SCL to GPIO3.

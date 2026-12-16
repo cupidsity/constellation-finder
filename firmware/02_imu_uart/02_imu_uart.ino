@@ -1,38 +1,16 @@
-// 02_imu_uart
-// Same test as 02_imu (yaw, pitch, roll + accuracy from the BNO085's rotation
-// vector), but the sensor talks over UART instead of I2C.
-//
-// Why: over I2C the readings froze every few seconds. The BNO085 stretches
-// the I2C clock in a way the ESP32-S3's I2C hardware doesn't handle, and
-// Adafruit lists ESP32/ESP32-S3 as chips it doesn't work well with over I2C.
-// UART doesn't have that problem.
-//
-// Wiring (unplug USB before soldering):
-//   BNO085 PS1 -> 3V3     PS1 high + PS0 low = UART mode (read at reset)
-//   BNO085 SDA -> GPIO1   in UART mode this is the sensor's TX
-//   BNO085 SCL -> GPIO3   in UART mode this is the sensor's RX
-//   BNO085 RST -> GPIO12  unchanged
-//   VIN / GND unchanged. INT (GPIO13) isn't used here.
-//   SDA/SCL come off the board's I2C pins (11/10), which keep running the
-//   touchscreen, RTC and IO expander.
-//
-// Library: "Adafruit BNO08x". Its UART code waits forever when no bytes
-// arrive, so this sketch checks the sensor is talking before handing over.
-// Board: ESP32S3 Dev Module, USB CDC On Boot: Enabled. Serial Monitor 115200.
-
 #include <Adafruit_BNO08x.h>
 
-#define BNO_RX   1         // ESP32 listens here (sensor SDA)
-#define BNO_TX   3         // ESP32 talks here (sensor SCL)
+#define BNO_RX   1
+#define BNO_TX   3
 #define BNO_RST  12
-#define BNO_BAUD 3000000   // the BNO085's fixed UART speed
+#define BNO_BAUD 3000000
 
-HardwareSerial IMU(2);     // UART1 is the GPS
-Adafruit_BNO08x bno(-1);   // we do the reset ourselves (it needs ~300 ms)
+HardwareSerial IMU(2);
+Adafruit_BNO08x bno(-1);
 sh2_SensorValue_t value;
 
 bool ready = false;
-bool driverOpen = false;   // the library allows one open session at a time
+bool driverOpen = false;
 bool tryNow = true;
 uint32_t restarts = 0;
 uint32_t lastEvent = 0;
@@ -40,12 +18,13 @@ uint32_t lastTry = 0;
 uint32_t lastPrint = 0;
 uint32_t lastRate = 0;
 uint32_t rateCount = 0;
+uint32_t goodSince = 0;
+bool calSaved = false;
 
 void openPort() {
-  // Pins are set here on purpose: if the library opened UART2 by itself,
-  // the ESP32 core would put it on GPIO19/20, which are the USB pins.
+  // explicit pins: UART2's default pins on the S3 are the USB pins
   IMU.end();
-  IMU.setRxBufferSize(2048);   // the sensor's startup message is ~300 bytes
+  IMU.setRxBufferSize(2048);
   IMU.begin(BNO_BAUD, SERIAL_8N1, BNO_RX, BNO_TX);
 }
 
@@ -57,8 +36,6 @@ void resetSensor() {
   delay(300);
 }
 
-// True if the sensor sends anything: its startup message after the reset, or
-// an answer to a soft reset (the same packet the library sends).
 bool sensorTalks() {
   if (IMU.available()) return true;
   const uint8_t softReset[] = {0x7E, 1, 5, 0, 1, 0, 1, 0x7E};
@@ -74,8 +51,13 @@ bool sensorTalks() {
   return false;
 }
 
+const char *compassPoint(float heading) {
+  static const char *points[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+  return points[(int)((heading + 22.5f) / 45.0f) % 8];
+}
+
 void enableReports() {
-  if (bno.enableReport(SH2_ROTATION_VECTOR, 50000)) {   // every 50 ms
+  if (bno.enableReport(SH2_ROTATION_VECTOR, 50000)) {
     Serial.println("rotation vector on (every 50 ms)");
   } else {
     Serial.println("could not enable the rotation vector");
@@ -84,7 +66,7 @@ void enableReports() {
 
 void startSensor() {
   Serial.println("starting BNO085 over UART...");
-  if (driverOpen) {        // close the old session, or begin fails forever
+  if (driverOpen) {
     sh2_close();
     driverOpen = false;
   }
@@ -114,7 +96,6 @@ void setup() {
 }
 
 void loop() {
-  // Keep trying to start the sensor, every 2 s.
   if (!ready) {
     if (tryNow || millis() - lastTry >= 2000) {
       tryNow = false;
@@ -129,27 +110,39 @@ void loop() {
     enableReports();
   }
 
-  // Only ask the library for data when bytes are waiting.
   if (IMU.available() && bno.getSensorEvent(&value) &&
       value.sensorId == SH2_ROTATION_VECTOR) {
     rateCount++;
     lastEvent = millis();
+    if ((value.status & 0x03) == 3) {
+      if (!goodSince) goodSince = millis();
+      if (!calSaved && millis() - goodSince > 3000) {
+        calSaved = true;
+        Serial.println(sh2_saveDcdNow() == SH2_OK ? "calibration saved to the sensor"
+                                                  : "could not save calibration");
+      }
+    } else {
+      goodSince = 0;
+    }
     if (millis() - lastPrint >= 200) {
       lastPrint = millis();
       float r = value.un.rotationVector.real;
       float i = value.un.rotationVector.i;
       float j = value.un.rotationVector.j;
       float k = value.un.rotationVector.k;
-      float yaw   = atan2(2.0f * (i * j + k * r), i * i - j * j - k * k + r * r);
       float pitch = asin(-2.0f * (i * k - j * r) / (i * i + j * j + k * k + r * r));
       float roll  = atan2(2.0f * (j * k + i * r), -i * i - j * j + k * k + r * r);
-      Serial.printf("yaw %7.1f  pitch %6.1f  roll %6.1f  accuracy %u\n",
-                    yaw * RAD_TO_DEG, pitch * RAD_TO_DEG, roll * RAD_TO_DEG,
+      // where the Y arrow points, in east/north
+      float east  = 2.0f * (i * j - r * k);
+      float north = 1.0f - 2.0f * (i * i + k * k);
+      float heading = fmodf(atan2(east, north) * RAD_TO_DEG + 360.0f, 360.0f);
+      Serial.printf("facing %-2s  heading %5.1f  pitch %6.1f  roll %6.1f  accuracy %u\n",
+                    compassPoint(heading), heading,
+                    pitch * RAD_TO_DEG, roll * RAD_TO_DEG,
                     value.status & 0x03);
     }
   }
 
-  // Every 5 s: how many readings arrived (20 per second expected = 100).
   if (millis() - lastRate >= 5000) {
     lastRate = millis();
     Serial.printf("-- %lu readings in 5 s (expect ~100), %lu restarts so far\n",
@@ -157,7 +150,6 @@ void loop() {
     rateCount = 0;
   }
 
-  // Watchdog: no data for 1 s -> restart the sensor.
   if (millis() - lastEvent > 1000) {
     restarts++;
     Serial.printf("no data for 1 s (restart %lu): restarting the BNO085\n",
