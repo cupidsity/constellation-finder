@@ -13,7 +13,7 @@ Being built in two parts: electronics + software first, then a custom
 
 - [x] parts chosen, power plan settled (2026-12-14)
 - [ ] wiring + bench tests (I2C scan, GPS, IMU, touchscreen)
-- [ ] firmware: star database, coordinate math, guidance UI
+- [x] firmware: star database, coordinate math, guidance UI (first version, 2026-12-16)
 - [ ] enclosure CAD + prints
 - [ ] field test under the night sky
 

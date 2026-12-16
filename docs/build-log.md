@@ -2,6 +2,31 @@
 
 Newest first.
 
+## 2026-12-16: the constellation finder works
+
+- `firmware/finder`: hold the board up like a window and the screen shows the
+  stars and constellation lines behind it. The one under the crosshair is named;
+  the BOOT button picks a constellation above the horizon and an arrow guides
+  you to it.
+- Sky math: sidereal time from GPS time and longitude, so the sky turns with
+  the Earth. Star data and stick figures from d3-celestial (BSD). Checked on a
+  computer against textbook sidereal-time examples.
+- True north: the compass reads magnetic north, so the World Magnetic Model
+  2025 corrects it from the GPS position. Checked against NOAA's official test
+  values.
+- After the first GPS fix the board saves its location and sets the onboard
+  clock (PCF85063), so it starts instantly indoors next time.
+- Battery: unplugging USB turned the board off. GPIO7 is a power latch the
+  firmware has to hold high. Fixed, plus battery voltage on GPIO8 (3:1 divider,
+  4.15 V on USB with a nearly full cell), a charging guess from the voltage
+  trend, and a 2 s hold on the power button (GPIO6) to turn off.
+- Redesign: a "magical compact" look. Raspberry-plum sky, pearl rim with a
+  heart clasp, sparkle stars, a heart crosshair, ribbon names in Mochiy Pop One,
+  Cupid's arrow for find mode, and a sparkle bloom when a constellation is found.
+  `tools/ui_preview.cpp` renders the screen on a computer before uploading.
+- The Arduino IDE froze once and later lost track of the USB port while macOS
+  still saw it. Quitting and reopening fixed the freeze.
+
 ## 2026-12-16: compass calibrated, first graphics on the screen
 
 - Accuracy kept falling back to 0. Three separate causes:

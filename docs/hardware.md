@@ -15,6 +15,13 @@
 - display driver: "GFX Library for Arduino" (1.7.0), `Arduino_SPD2010` over
   QSPI: CS 21, SCK 40, D0 46, D1 45, D2 42, D3 41. Backlight on GPIO5 (high =
   on). The LCD reset sits on the IO expander and isn't needed at boot
+- battery and power (pins from the schematic notes in a community project for
+  this board, confirmed by readings):
+  - **GPIO7 power latch**: drive it high at boot, or the board switches off as
+    soon as USB is unplugged. Driving it low turns the board off on battery
+  - **GPIO6 power button** (low when pressed)
+  - **GPIO8 battery voltage** through a 3:1 divider
+  - the charge status only drives the charge LED; no GPIO reads it
 - a full-screen canvas is 412x412x2 bytes = 330 KB, so it lives in PSRAM:
   Tools > PSRAM must be **OPI PSRAM** or `begin()` fails
 

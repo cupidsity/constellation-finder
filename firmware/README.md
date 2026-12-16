@@ -10,9 +10,15 @@ Espressif). Bench-test one part at a time, then build the app.
 | `02_imu` | BNO085 rotation vector over I2C | works for a few seconds, then freezes (BNO085 I2C + ESP32-S3 problem); kept for reference |
 | `02_imu_uart` | same test with the BNO085 in UART mode | passed: 100 readings per 5 s, 0 restarts, accuracy 3 after a figure-8, heading matches a phone compass. Saves its calibration to the sensor |
 | `03_compass` | live compass on the round screen: turning dial, heading, tilt, calibration dots | passed. Needs Tools > PSRAM: **OPI PSRAM** and the "GFX Library for Arduino" (1.7.0) |
-| `app/` | the constellation finder itself | |
+| `finder` | the constellation finder: the screen shows the sky behind the device, names the constellation under the heart, Cupid's arrow guides you to one you pick with BOOT. GPS time and place, true north, battery and power button | working on the bench. Outdoor star check next. Needs OPI PSRAM and the GFX Library for Arduino |
 
 Pin numbers are in [../docs/wiring.md](../docs/wiring.md).
+
+Desktop checks in `../tools/` (no board needed):
+- `sky_test.cpp`: sidereal time, star positions, screen projection, NMEA parsing
+- `battery_test.cpp`: battery percent and the charging guess
+- `ui_preview.cpp`: draws the finder's screen to image files for a sample sky
+- `make_sky_data.py` / `make_gfx_font.py`: rebuild the star data and fonts
 
 ## running a sketch
 
