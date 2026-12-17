@@ -3,3 +3,7 @@ build/
 .pio/
 *.bin
 *.elf
+# original sculpt, too big for GitHub (over 100 MB)
+3d-model/star.stl
+# private build notes
+docs/build-log.md
