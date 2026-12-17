@@ -18,3 +18,4 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 
 - `wmm.h` holds the World Magnetic Model 2025 coefficients from NOAA NCEI / British Geological Survey (public domain).
 - `font_pop*.h` are Mochiy Pop One and `font_round*.h` are M PLUS Rounded 1c, converted to bitmap fonts by `tools/make_gfx_font.py`. Both are under the SIL Open Font License 1.1: see `FONT_LICENSE.txt`.
+- `touch.h` reads the SPD2010 touch controller using the commands and registers from Espressif's [esp_lcd_touch_spd2010](https://components.espressif.com/components/espressif/esp_lcd_touch_spd2010) driver (Apache-2.0).

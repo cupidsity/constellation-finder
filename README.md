@@ -75,11 +75,26 @@ screen acts like a window onto the sky behind it.
 There is no camera and no internet, so it works indoors, through clouds and
 in daylight.
 
+## data and credits
+
+- **Stars and constellations:** [d3-celestial](https://github.com/ofrohn/d3-celestial)
+  by Olaf Frohn (BSD-3-Clause). `tools/make_sky_data.py` converts its data files
+  into `firmware/finder/sky_data.h`: about 1,600 stars down to magnitude 5, the
+  88 constellations and their stick figures. Star positions come from the
+  Hipparcos catalogue; the constellation lines follow the IAU.
+- **True north:** World Magnetic Model 2025 from NOAA NCEI and the British
+  Geological Survey (public domain).
+- **Fonts:** Mochiy Pop One and M PLUS Rounded 1c (SIL Open Font License 1.1).
+- **Touchscreen:** the SPD2010 commands follow Espressif's
+  `esp_lcd_touch_spd2010` driver (Apache-2.0).
+
+Full license texts are in [firmware/finder/DATA_LICENSE.md](firmware/finder/DATA_LICENSE.md)
+and [FONT_LICENSE.txt](firmware/finder/FONT_LICENSE.txt).
+
 ## docs
 
 - [hardware](docs/hardware.md): parts, board pins, power plan
 - [wiring](docs/wiring.md): what connects where
-- [video plan](docs/video-plan.md): story and shot list for both parts
 
 ## repo layout
 
