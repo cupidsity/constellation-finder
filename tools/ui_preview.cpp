@@ -239,9 +239,26 @@ int main(int argc, char **argv) {
   ui.drawSky(f, lineVec, starVec, labelVec, namedVec, orion, st, 40000);
   save(prefix, "target-onscreen");
 
-  st.accuracy = 0; st.haveLocation = false; st.sats = 4;
+  st.gpsTalking = true; st.heard = 6; st.strong = 3;
+  ui.identified = -1;
+  ui.drawSky(f, lineVec, starVec, labelVec, namedVec, -1, st, 45000);
+  save(prefix, "searching");
+
+  st.accuracy = 3; st.gpsTalking = true; st.gpsBytesPerSec = 1934; st.heard = 11; st.strong = 7;
+  st.fixNow = true; st.sats = 9; st.utcSecOfDay = 23 * 3600 + 47 * 60 + 12; st.gpsLive = true; st.haveLocation = true;
+  ui.drawGpsCheck(st);
+  save(prefix, "gps-check");
+  st.gpsTalking = false; st.gpsBytesPerSec = 0; st.heard = 0; st.strong = 0; st.fixNow = false; st.gpsLive = false;
+  ui.drawGpsCheck(st);
+  save(prefix, "gps-check-nodata");
+
+  st.accuracy = 0; st.haveLocation = false; st.sats = 0; st.gpsTalking = true; st.heard = 6; st.strong = 3;
   ui.drawWaiting(st, true);
   save(prefix, "waiting");
+
+  st.gpsTalking = false;
+  ui.drawWaiting(st, true);
+  save(prefix, "waiting-nodata");
 
   ui.drawSky(f, lineVec, starVec, labelVec, namedVec, -1, st, 50000);
   ui.drawPowerOffPrompt();

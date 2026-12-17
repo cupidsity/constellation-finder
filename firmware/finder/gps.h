@@ -24,13 +24,21 @@ struct GpsState {
   double lat = 0;
   double lon = 0;
   int sats = 0;
+  bool fixNow = false;
+  int heard = 0;
+  int strong = 0;
+  uint32_t heardAtMs = 0;
 };
+
+const int GPS_STRONG_SNR = 25;
 
 class NmeaReader {
  public:
   GpsState state;
+  uint32_t bytes = 0, goodLines = 0, badLines = 0, gsvLines = 0;
 
   bool feed(char c, uint32_t nowMs) {
+    bytes++;
     if (c == '$') {
       len = 0;
       line[len++] = c;
@@ -50,6 +58,27 @@ class NmeaReader {
  private:
   char line[100];
   int len = 0;
+
+  // Satellites in view arrive per constellation (GP, GL, GA, GB, ...) as a
+  // group of GSV messages; a group's counts are kept once its last message arrives.
+  struct GsvGroup {
+    char id[3] = {0};
+    int count = 0, strong = 0, pendingCount = 0, pendingStrong = 0;
+    uint32_t at = 0;
+  };
+  GsvGroup groups[8];
+
+  GsvGroup *group(const char *talker) {
+    for (auto &g : groups)
+      if (g.id[0] == talker[0] && g.id[1] == talker[1]) return &g;
+    for (auto &g : groups)
+      if (!g.id[0]) {
+        g.id[0] = talker[0];
+        g.id[1] = talker[1];
+        return &g;
+      }
+    return nullptr;
+  }
 
   static int hexVal(char c) {
     if (c >= '0' && c <= '9') return c - '0';
@@ -72,13 +101,17 @@ class NmeaReader {
     uint8_t sum = 0;
     for (char *p = line + 1; p < star; p++) sum ^= (uint8_t)*p;
     int hi = hexVal(star[1]), lo = hexVal(star[2]);
-    if (hi < 0 || lo < 0 || sum != hi * 16 + lo) return false;
+    if (hi < 0 || lo < 0 || sum != hi * 16 + lo) {
+      badLines++;
+      return false;
+    }
+    goodLines++;
     *star = 0;
 
-    const char *f[20];
+    const char *f[24];
     int n = 0;
     char *p = line;
-    while (n < 20) {
+    while (n < 24) {
       f[n++] = p;
       char *comma = strchr(p, ',');
       if (!comma) break;
@@ -102,6 +135,7 @@ class NmeaReader {
           state.timeValid = true;
         }
       }
+      state.fixNow = f[2][0] == 'A';
       if (f[2][0] == 'A' && *f[3] && *f[5]) {
         state.lat = coord(f[3], f[4], 2);
         state.lon = coord(f[5], f[6], 3);
@@ -111,6 +145,34 @@ class NmeaReader {
     }
     if (!strcmp(type, "GGA") && n >= 8) {
       state.sats = atoi(f[7]);
+      return true;
+    }
+    if (!strcmp(type, "GSV") && n >= 4) {
+      int total = atoi(f[1]), num = atoi(f[2]);
+      gsvLines++;
+      GsvGroup *g = group(f[0] + 1);
+      if (!g || total < 1 || num < 1 || num > total) return false;
+      if (num == 1) g->pendingCount = g->pendingStrong = 0;
+      for (int i = 7; i < n; i += 4) {
+        int snr = atoi(f[i]);
+        if (snr > 0) {
+          g->pendingCount++;
+          if (snr >= GPS_STRONG_SNR) g->pendingStrong++;
+        }
+      }
+      if (num == total) {
+        g->count = g->pendingCount;
+        g->strong = g->pendingStrong;
+        g->at = nowMs;
+      }
+      state.heard = state.strong = 0;
+      for (auto &x : groups) {
+        if (x.id[0] && x.at && nowMs - x.at < 3000) {
+          state.heard += x.count;
+          state.strong += x.strong;
+        }
+      }
+      state.heardAtMs = nowMs;
       return true;
     }
     return false;

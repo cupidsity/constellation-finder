@@ -42,6 +42,12 @@ struct UiStatus {
   int batteryPct = 0;
   bool charging = false;
   int sats = 0;
+  bool gpsTalking = false;
+  int heard = 0;
+  int strong = 0;
+  int gpsBytesPerSec = 0;
+  bool fixNow = false;
+  int utcSecOfDay = -1;
 };
 
 struct SkyFrame {
@@ -76,7 +82,8 @@ class FinderUi {
     drawStars(f, starVec);
     if (identified >= 0) drawBloom(f, lineVec, identified, nowMs);
     takenCount = 0;
-    reserve(120, 18, 292, 74);
+    bool searching = !s.gpsLive && s.gpsTalking;
+    reserve(120, 18, 292, searching ? 92 : 74);
     reserve(182, 180, 230, 226);
     if (identified >= 0 && identified != target) reserve(60, 294, 352, 392);
     else reserve(130, 352, 282, 382);
@@ -88,6 +95,11 @@ class FinderUi {
     if (identified >= 0 && identified != target) drawRibbon(SKY_CONSTELLATIONS[identified].name, 324);
     drawPointing(f);
     drawStatus(s);
+    if (searching) {
+      char text[32];
+      snprintf(text, sizeof(text), "hearing %d, %d strong", s.heard, s.strong);
+      centered(text, UI_CX, 84, &RoundTiny, C_PEACH);
+    }
   }
 
   void drawWaiting(const UiStatus &s, bool sensorReady) {
@@ -100,10 +112,44 @@ class FinderUi {
     } else {
       char text[32];
       centered("waiting for GPS", UI_CX, 200, &PopSmall, C_BLUSH);
-      centered("go near a window", UI_CX, 236, &RoundLabel, C_SOFT);
-      snprintf(text, sizeof(text), "%d satellites", s.sats);
-      centered(text, UI_CX, 262, &RoundLabel, C_LILAC);
+      centered("take me outside", UI_CX, 236, &RoundLabel, C_SOFT);
+      if (!s.gpsTalking) {
+        centered("no data from the GPS", UI_CX, 266, &RoundLabel, C_HOT);
+      } else {
+        snprintf(text, sizeof(text), "hearing %d satellites", s.heard);
+        centered(text, UI_CX, 266, &RoundLabel, C_LILAC);
+        snprintf(text, sizeof(text), "%d strong, needs 4", s.strong);
+        centered(text, UI_CX, 292, &RoundLabel, s.strong >= 4 ? C_MINT : C_PEACH);
+      }
     }
+    drawStatus(s);
+  }
+
+  void drawGpsCheck(const UiStatus &s) {
+    clear();
+    char text[40];
+    centered("GPS check", UI_CX, 112, &PopSmall, C_BLUSH);
+    if (s.gpsTalking || s.gpsBytesPerSec > 0) {
+      snprintf(text, sizeof(text), "data: %d bytes a second", s.gpsBytesPerSec);
+      centered(text, UI_CX, 152, &RoundLabel, C_MINT);
+    } else {
+      centered("no data from the GPS", UI_CX, 152, &RoundLabel, C_HOT);
+    }
+    snprintf(text, sizeof(text), "hearing %d satellites, %d strong", s.heard, s.strong);
+    centered(text, UI_CX, 184, &RoundLabel, C_LILAC);
+    if (s.fixNow) snprintf(text, sizeof(text), "fix: yes, using %d", s.sats);
+    else snprintf(text, sizeof(text), "fix: not yet");
+    centered(text, UI_CX, 216, &RoundLabel, s.fixNow ? C_MINT : C_PEACH);
+    if (s.utcSecOfDay >= 0) {
+      int t = s.utcSecOfDay;
+      snprintf(text, sizeof(text), "GPS clock %02d:%02d:%02d UTC", t / 3600, t / 60 % 60, t % 60);
+    } else {
+      snprintf(text, sizeof(text), "GPS clock: no update");
+    }
+    centered(text, UI_CX, 248, &RoundLabel, C_SOFT);
+    const char *where = s.gpsLive ? "place: live from GPS" : s.haveLocation ? "place: saved spot" : "place: none yet";
+    centered(where, UI_CX, 280, &RoundLabel, s.gpsLive ? C_MINT : C_PEACH);
+    centered("tap 3 times to go back", UI_CX, 330, &RoundTiny, C_LABEL);
     drawStatus(s);
   }
 

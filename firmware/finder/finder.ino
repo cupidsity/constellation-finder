@@ -1,5 +1,7 @@
 #include <Arduino_GFX_Library.h>
 #include <Adafruit_BNO08x.h>
+#include "touch.h"
+#include "taps.h"
 #include <Preferences.h>
 #include <Wire.h>
 #include "sky_data.h"
@@ -35,6 +37,11 @@ HardwareSerial GPS(1);
 Adafruit_BNO08x bno(-1);
 sh2_SensorValue_t value;
 NmeaReader nmea;
+Spd2010Touch touch;
+TapCounter taps;
+bool gpsCheck = false;
+uint32_t lastTouchPoll = 0, lastRateMs = 0, lastRateBytes = 0;
+int gpsBytesPerSec = 0;
 Preferences prefs;
 
 bool imuReady = false, driverOpen = false, tryNow = true, calSaved = false;
@@ -285,6 +292,8 @@ void readBattery() {
     lastBatteryLog = millis();
     Serial.printf("battery %.2f V (%d%%)%s\n", battery.volts, batteryPercent(battery.volts),
                   battery.charging ? ", charging" : "");
+    Serial.printf("gps: hearing %d, %d strong, %s, %lu bytes received\n", nmea.state.heard, nmea.state.strong,
+                  nmea.state.posValid ? "fix" : "no fix", (unsigned long)nmea.bytes);
   }
 }
 
@@ -322,6 +331,25 @@ void readPowerButton() {
   }
 }
 
+void readTouch() {
+  if (millis() - lastTouchPoll < 15) return;
+  lastTouchPoll = millis();
+  bool was = touch.touching;
+  touch.poll(millis());
+  if (touch.touching && !was) Serial.printf("touch at %d, %d\n", touch.x, touch.y);
+  if (taps.update(touch.touching, millis())) {
+    gpsCheck = !gpsCheck;
+    Serial.println(gpsCheck ? "GPS check screen on" : "GPS check screen off");
+  }
+}
+
+void measureGpsRate() {
+  if (millis() - lastRateMs < 1000) return;
+  lastRateMs = millis();
+  gpsBytesPerSec = nmea.bytes - lastRateBytes;
+  lastRateBytes = nmea.bytes;
+}
+
 UiStatus currentStatus() {
   UiStatus s;
   s.accuracy = accuracy;
@@ -331,6 +359,15 @@ UiStatus currentStatus() {
   s.batteryPct = batteryPercent(battery.volts);
   s.charging = battery.charging;
   s.sats = nmea.state.sats;
+  s.gpsTalking = nmea.state.heardAtMs && millis() - nmea.state.heardAtMs < 5000;
+  s.heard = nmea.state.heard;
+  s.strong = nmea.state.strong;
+  s.gpsBytesPerSec = gpsBytesPerSec;
+  s.fixNow = nmea.state.fixNow && millis() - nmea.state.utcAtMs < 3000;
+  if (nmea.state.timeValid && millis() - nmea.state.utcAtMs < 3000) {
+    double t = nmea.state.utc + (millis() - nmea.state.utcAtMs) / 1000.0;
+    s.utcSecOfDay = (int64_t)t % 86400;
+  }
   return s;
 }
 
@@ -345,6 +382,12 @@ void setup() {
   pinMode(BUTTON, INPUT_PULLUP);
 
   Wire.begin(I2C_SDA, I2C_SCL);
+  touch.begin(&Wire);
+  for (int n = 0; n < 5; n++) {
+    touch.poll(millis());
+    delay(20);
+  }
+  Serial.println(touch.answered ? "touch controller answering" : "touch controller not answering");
   haveTime = readRtc();
   Serial.println(haveTime ? "time from RTC" : "no RTC time yet");
 
@@ -378,6 +421,8 @@ void setup() {
 void loop() {
   readGps();
   readImu();
+  readTouch();
+  measureGpsRate();
   readBattery();
   if (!displayOk || millis() - lastDraw < 30) return;
   lastDraw = millis();
@@ -391,7 +436,9 @@ void loop() {
   readButton(f.W, skyReady);
 
   UiStatus status = currentStatus();
-  if (skyReady) {
+  if (gpsCheck) {
+    ui.drawGpsCheck(status);
+  } else if (skyReady) {
     f.R = rotationFromQuat(qr, qi, qj, qk);
     f.M = bodyFromEquatorial(f.R, f.W);
     ui.drawSky(f, lineVec, starVec, labelVec, namedVec, target, status, millis());

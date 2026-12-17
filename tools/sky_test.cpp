@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <math.h>
 #include "gps.h"
+#include "taps.h"
 #include "sky_math.h"
 int fails = 0;
 void check(const char *what, double got, double want, double tol) {
@@ -79,6 +80,52 @@ int main() {
   check("RMC time parsed", g.state.utc, (double)unixTime(2026, 12, 16, 12, 35, 19), 0.01);
   check("RMC lat parsed", g.state.lat, 48.1173, 1e-4);
   check("RMC lon parsed", g.state.lon, 11.516667, 1e-4);
+
+  // satellites heard, from GSV messages
+  auto send = [](NmeaReader &r, const char *body, uint32_t ms) {
+    uint8_t sum = 0;
+    for (const char *c = body; *c; c++) sum ^= (uint8_t)*c;
+    char buf[120];
+    snprintf(buf, sizeof(buf), "$%s*%02X\r\n", body, sum);
+    for (const char *c = buf; *c; c++) r.feed(*c, ms);
+  };
+  NmeaReader v;
+  const char *real = "$GBGSV,1,1,01,28,65,008,24,1*40\r\n";  // captured from the M100
+  for (const char *c = real; *c; c++) v.feed(*c, 1000);
+  check("real GSV line: 1 heard", v.state.heard, 1, 0);
+  check("real GSV line: signal 24 is not strong", v.state.strong, 0, 0);
+  send(v, "GPGSV,2,1,07,01,11,041,30,03,27,071,,06,54,221,22,11,20,220,41,1", 1100);
+  check("half a GPS group is not counted yet", v.state.heard, 1, 0);
+  send(v, "GPGSV,2,2,07,14,63,114,28,17,57,015,,19,54,318,19,1", 1120);
+  check("GPS group done: 5 heard + 1 BeiDou", v.state.heard, 6, 0);
+  check("strong ones (25+): 30, 41, 28", v.state.strong, 3, 0);
+  send(v, "GPGSV,1,1,04,01,11,041,30,03,27,071,31,06,54,221,32,11,20,220,33,1", 1500);
+  check("4 satellites in one line with a signal id", v.state.heard, 5, 0);
+  send(v, "GAGSV,1,1,00,7", 5000);
+  check("old groups drop out after 3 s", v.state.heard, 0, 0);
+  NmeaReader e;
+  send(e, "GQGSV,1,1,00,0", 1000);
+  check("no satellites in view", e.state.heard, 0, 0);
+
+  // triple tap
+  auto tap = [](TapCounter &t, uint32_t at, uint32_t hold) {
+    bool a = t.update(true, at);
+    bool b = t.update(false, at + hold);
+    return a || b;
+  };
+  TapCounter t3;
+  bool got = tap(t3, 1000, 90) | tap(t3, 1300, 90) | tap(t3, 1600, 90);
+  check("three quick taps trigger", got, 1, 0);
+  TapCounter slow;
+  got = tap(slow, 1000, 90) | tap(slow, 2000, 90) | tap(slow, 3000, 90);
+  check("three slow taps do not", got, 0, 0);
+  TapCounter hold;
+  got = tap(hold, 1000, 90) | tap(hold, 1300, 900) | tap(hold, 2400, 90);
+  check("a long press in the middle resets", got, 0, 0);
+  TapCounter four;
+  got = tap(four, 1000, 90) | tap(four, 1300, 90) | tap(four, 1600, 90);
+  bool again = tap(four, 1900, 90);
+  check("the 4th tap starts a new count", again, 0, 0);
   printf("%s\n", fails ? "SOME TESTS FAILED" : "all tests passed");
   return fails;
 }
