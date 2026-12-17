@@ -1,35 +1,35 @@
 #pragma once
 #include <stdint.h>
 
-// Counts quick taps and reports once when `needed` of them land close together.
+// Counts presses that land close together; a long press cancels the count.
 struct TapCounter {
   int needed = 3;
-  uint32_t maxHoldMs = 400;  // a press longer than this is not a tap
-  uint32_t maxGapMs = 500;   // from one tap's release to the next press
+  uint32_t maxGapMs = 700;   // from one press to the next
+  uint32_t maxHoldMs = 600;  // holding longer than this is not a tap
   int count = 0;
   bool down = false;
-  uint32_t downAt = 0, lastTapAt = 0;
+  uint32_t lastPressAt = 0;
+
+  bool onPress(uint32_t now) {
+    down = true;
+    if (count > 0 && now - lastPressAt > maxGapMs) count = 0;
+    count++;
+    lastPressAt = now;
+    if (count >= needed) {
+      count = 0;
+      return true;
+    }
+    return false;
+  }
+
+  void onRelease(uint32_t now) {
+    down = false;
+    if (now - lastPressAt > maxHoldMs) count = 0;
+  }
 
   bool update(bool touching, uint32_t now) {
-    if (touching && !down) {
-      down = true;
-      downAt = now;
-      if (count > 0 && now - lastTapAt > maxGapMs) count = 0;
-    } else if (!touching && down) {
-      down = false;
-      if (now - downAt <= maxHoldMs) {
-        count++;
-        lastTapAt = now;
-        if (count >= needed) {
-          count = 0;
-          return true;
-        }
-      } else {
-        count = 0;
-      }
-    } else if (!down && count > 0 && now - lastTapAt > maxGapMs) {
-      count = 0;
-    }
+    if (touching && !down) return onPress(now);
+    if (!touching && down) onRelease(now);
     return false;
   }
 };

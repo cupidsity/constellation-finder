@@ -40,7 +40,7 @@ NmeaReader nmea;
 Spd2010Touch touch;
 TapCounter taps;
 bool gpsCheck = false;
-uint32_t lastTouchPoll = 0, lastRateMs = 0, lastRateBytes = 0;
+uint32_t lastTouchPoll = 0, lastRateMs = 0, lastRateBytes = 0, maxTouchGap = 0;
 int gpsBytesPerSec = 0;
 Preferences prefs;
 
@@ -294,6 +294,8 @@ void readBattery() {
                   battery.charging ? ", charging" : "");
     Serial.printf("gps: hearing %d, %d strong, %s, %lu bytes received\n", nmea.state.heard, nmea.state.strong,
                   nmea.state.posValid ? "fix" : "no fix", (unsigned long)nmea.bytes);
+    Serial.printf("touch: longest gap between checks %lu ms\n", (unsigned long)maxTouchGap);
+    maxTouchGap = 0;
   }
 }
 
@@ -332,15 +334,24 @@ void readPowerButton() {
 }
 
 void readTouch() {
-  if (millis() - lastTouchPoll < 15) return;
-  lastTouchPoll = millis();
-  bool was = touch.touching;
-  touch.poll(millis());
-  if (touch.touching && !was) Serial.printf("touch at %d, %d\n", touch.x, touch.y);
-  if (taps.update(touch.touching, millis())) {
-    gpsCheck = !gpsCheck;
-    Serial.println(gpsCheck ? "GPS check screen on" : "GPS check screen off");
+  uint32_t now = millis();
+  if (now - lastTouchPoll < 10) return;
+  if (lastTouchPoll && now - lastTouchPoll > maxTouchGap) maxTouchGap = now - lastTouchPoll;
+  lastTouchPoll = now;
+  touch.poll(now);
+  for (int n = 0; n < touch.eventCount; n++) {
+    const Spd2010Touch::Event &e = touch.events[n];
+    if (!e.press) {
+      taps.onRelease(e.at);
+      continue;
+    }
+    Serial.printf("touch at %d, %d\n", touch.x, touch.y);
+    if (taps.onPress(e.at)) {
+      gpsCheck = !gpsCheck;
+      Serial.println(gpsCheck ? "GPS check screen on" : "GPS check screen off");
+    }
   }
+  touch.eventCount = 0;
 }
 
 void measureGpsRate() {
@@ -445,6 +456,7 @@ void loop() {
   } else {
     ui.drawWaiting(status, haveOrientation);
   }
+  readTouch();
   if (powerOffArmed) ui.drawPowerOffPrompt();
   else if (millis() < usbNoticeUntil) ui.drawUsbNotice();
   gfx->flush();

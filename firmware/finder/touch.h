@@ -9,12 +9,20 @@ class Spd2010Touch {
   bool answered = false;
   int x = 0, y = 0;
 
+  // presses and releases since the caller last emptied the queue, in order
+  struct Event {
+    bool press;
+    uint32_t at;
+  };
+  Event events[8];
+  int eventCount = 0;
+
   void begin(TwoWire *w) { wire = w; }
 
   void poll(uint32_t nowMs) {
     uint8_t st[4];
     if (!readReg(0x2000, st, 4)) {
-      touching = false;
+      setTouching(false, nowMs);
       return;
     }
     answered = true;
@@ -47,7 +55,7 @@ class Spd2010Touch {
     } else if (cpuRun && aux) {
       clearInt();
     }
-    if (touching && nowMs - lastPointMs > 150) touching = false;
+    if (touching && nowMs - lastPointMs > 250) setTouching(false, nowMs);
   }
 
  private:
@@ -67,6 +75,11 @@ class Spd2010Touch {
 
   void clearInt() { command(0x02, 0x00, 0x01, 0x00); }
 
+  void setTouching(bool now, uint32_t ms) {
+    if (now != touching && eventCount < 8) events[eventCount++] = {now, ms};
+    touching = now;
+  }
+
   bool readReg(uint16_t reg, uint8_t *out, int n) {
     wire->beginTransmission(0x53);
     wire->write(reg >> 8);
@@ -84,12 +97,12 @@ class Spd2010Touch {
     if (!pointReady || buf[4] > 0x0A || (len - 4) % 6 != 0) return;
     int weight = buf[8];
     if (weight == 0) {
-      touching = false;  // finger lifted
+      setTouching(false, nowMs);  // finger lifted
       return;
     }
     x = ((buf[7] & 0xF0) << 4) | buf[5];
     y = ((buf[7] & 0x0F) << 8) | buf[6];
-    touching = true;
+    setTouching(true, nowMs);
     lastPointMs = nowMs;
   }
 };

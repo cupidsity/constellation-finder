@@ -126,6 +126,9 @@ int main() {
   got = tap(four, 1000, 90) | tap(four, 1300, 90) | tap(four, 1600, 90);
   bool again = tap(four, 1900, 90);
   check("the 4th tap starts a new count", again, 0, 0);
+  TapCounter lost;
+  got = lost.onPress(1000) | lost.onPress(1250) | lost.onPress(1500);
+  check("presses count even if a lift was missed", got, 1, 0);
   printf("%s\n", fails ? "SOME TESTS FAILED" : "all tests passed");
   return fails;
 }
