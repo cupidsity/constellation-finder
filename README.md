@@ -6,8 +6,6 @@ constellation and an arrow tells you which way to turn until you're pointing
 at it. GPS gives location and time, a 9-axis IMU gives the device's
 orientation, and everything runs on the device with no internet connection.
 
-Built in two parts: electronics + software first, then a custom 3D-printed
-enclosure shaped like a fossil star.
 
 ## hardware
 
