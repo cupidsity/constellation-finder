@@ -1,6 +1,6 @@
 # wiring
 
-The GPS is powered from the header's 5V pin and the BNO085 from the 3V3 pin.
+Both sensors run off the board's 3V3 pin. The 5V pin only has power while USB is plugged in, so nothing uses it.
 
 ![wiring schematic](img/wiring-schematic.png)
 
@@ -32,14 +32,16 @@ few seconds on the ESP32-S3.
 
 | GPS pad | board header |
 |---|---|
-| power (V / 5V) | 5V |
+| power (V / 5V) | 3V3 (shared with the BNO085) |
 | ground (G) | GND |
 | TX (T) | RXD (GPIO44) |
 | RX (R) | TXD (GPIO43) |
 
 - the data lines cross: GPS TX goes to the board's RX, GPS RX to the board's TX
-- the GPS's listed input range is 3.3-5V. On the 5V pin it powers up and gets
-  a fix on battery too (USB unplugged)
+- the GPS power pad may be labeled 5V, but its listed input range is 3.3-5V,
+  so 3V3 is within spec
+- don't use the header's 5V pin: it's USB power only, so the GPS lost power
+  (data stopped) the moment USB was unplugged
 - the M100's lights: blue = power, red = fix. The red light flickers once it
   has a position
 - if the screen says "no data from the GPS" while the red light flickers, the
@@ -52,7 +54,8 @@ few seconds on the ESP32-S3.
 
 ## rules
 
-1. GPS power goes to the 5V pin, BNO085 power (VIN and PS1) to the 3V3 pin
+1. the header has only **one 3V3 pin** and both sensors need it (plus the
+   BNO085's PS1): join the power wires into it, or use a breadboard rail
 2. all grounds together (the header has three GND pins, use any)
 3. wire and test on USB power first, add the battery last
 4. check the LiPo plug polarity before plugging it in

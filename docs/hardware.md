@@ -38,7 +38,7 @@ cable, or solder thin (28-30 AWG) wire straight to the pins.
 | RXD | GPIO44 | UART0 RX, **GPS TX goes here** |
 | TXD | GPIO43 | UART0 TX, **GPS RX goes here** |
 | GND | - | ground |
-| 3V3 | - | 3.3V out, **powers the BNO085** |
+| 3V3 | - | 3.3V out, **powers both sensors** |
 | SDA | GPIO11 | I2C data, shared with onboard touch, IMU, RTC. Not a regular GPIO |
 | SCL | GPIO10 | I2C clock, shared. Not a regular GPIO |
 | GND | - | ground |
@@ -52,7 +52,7 @@ cable, or solder thin (28-30 AWG) wire straight to the pins.
 | DP | GPIO20 | USB D+, leave alone (flashing + serial) |
 | DN | GPIO19 | USB D-, leave alone |
 | GND | - | ground |
-| 5V | - | USB 5V, **powers the GPS** |
+| 5V | - | USB 5V only (dead on battery), unused |
 
 Free after our wiring: 14/16/17, only if the TF card isn't used.
 
@@ -115,8 +115,8 @@ Free after our wiring: 14/16/17, only if the TF card isn't used.
   a normal NMEA parser like TinyGPSPlus works
 - confirmed: 3D fix with 7 satellites on the bench, powered from the 5V pin on
   USB. It has not been run from 3V3 yet
-- wired to the header's 5V pin. Also powers up and gets a fix on battery
-- lights: blue = power, red = fix (flickers once it has a position)
+- powered from 3V3. On the header's 5V pin it lost power whenever USB was
+  unplugged, because that pin is USB power only
 
 ## power plan
 
@@ -126,7 +126,7 @@ These were the open questions in the original plan:
 |---|---|
 | enough free GPIO? | yes. GPS on the header UART (43/44), BNO085 on UART2 (GPIO1/3) plus GPIO12/13. 14/16/17 stay free if the TF card isn't used |
 | battery charging? | built in, through the MX1.25 BAT header. No separate charging module |
-| 5V for the GPS? | it runs from the header's 5V pin, on USB and on battery. No boost converter |
+| 5V for the GPS? | not needed. The M100 Mini takes 3.3-5V, so it runs from 3V3, which works on USB and on battery. The header's 5V pin is USB only. No boost converter |
 
 Battery: single-cell 3.7V LiPo with an MX1.25 2-pin plug.
 **Check the plug's polarity against the board's markings before connecting.**

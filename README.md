@@ -43,7 +43,7 @@ flowchart LR
     BAT <--> PWR
     GPS -->|"UART 115200<br/>TX to GPIO44, RX to GPIO43"| MCU
     IMU -->|"UART 3 Mbaud<br/>SDA to GPIO1, SCL to GPIO3<br/>RST on GPIO12, PS1 to 3V3"| MCU
-    BOARD -.->|"5V + GND"| GPS
+    BOARD -.->|"3V3 + GND"| GPS
     BOARD -.->|"3V3 + GND"| IMU
 ```
 
