@@ -38,7 +38,7 @@ cable, or solder thin (28-30 AWG) wire straight to the pins.
 | RXD | GPIO44 | UART0 RX, **GPS TX goes here** |
 | TXD | GPIO43 | UART0 TX, **GPS RX goes here** |
 | GND | - | ground |
-| 3V3 | - | 3.3V out, **powers both sensors** |
+| 3V3 | - | 3.3V out, **powers the BNO085** |
 | SDA | GPIO11 | I2C data, shared with onboard touch, IMU, RTC. Not a regular GPIO |
 | SCL | GPIO10 | I2C clock, shared. Not a regular GPIO |
 | GND | - | ground |
@@ -52,7 +52,7 @@ cable, or solder thin (28-30 AWG) wire straight to the pins.
 | DP | GPIO20 | USB D+, leave alone (flashing + serial) |
 | DN | GPIO19 | USB D-, leave alone |
 | GND | - | ground |
-| 5V | - | USB 5V |
+| 5V | - | USB 5V, **powers the GPS** |
 
 Free after our wiring: 14/16/17, only if the TF card isn't used.
 
@@ -113,7 +113,10 @@ Free after our wiring: 14/16/17, only if the TF card isn't used.
 - 4-pin SH1.0 cable included; power and PPS LEDs on the board
 - confirmed: it sends standard NMEA text ($GNGGA, $GNRMC, ...) at 115200, so
   a normal NMEA parser like TinyGPSPlus works
-- confirmed: runs fine on 3V3 (3D fix with 7 satellites on the bench)
+- confirmed: 3D fix with 7 satellites on the bench, powered from the 5V pin on
+  USB. It has not been run from 3V3 yet
+- wired to the header's 5V pin. Also powers up and gets a fix on battery
+- lights: blue = power, red = fix (flickers once it has a position)
 
 ## power plan
 
@@ -123,15 +126,37 @@ These were the open questions in the original plan:
 |---|---|
 | enough free GPIO? | yes. GPS on the header UART (43/44), BNO085 on UART2 (GPIO1/3) plus GPIO12/13. 14/16/17 stay free if the TF card isn't used |
 | battery charging? | built in, through the MX1.25 BAT header. No separate charging module |
-| 5V for the GPS? | not needed. The M100 Mini takes 3.3-5V, so it runs from 3V3, which works on USB and on battery. No boost converter |
+| 5V for the GPS? | it runs from the header's 5V pin, on USB and on battery. No boost converter |
 
 Battery: single-cell 3.7V LiPo with an MX1.25 2-pin plug.
 **Check the plug's polarity against the board's markings before connecting.**
 LiPo plugs with reversed wiring are common and can damage the board.
 
-## notes for the enclosure (part 2)
+## enclosure (part 2)
 
-- keep the BNO085 away from the onboard speaker's magnet and from the battery
-  leads: both throw off the compass heading
-- GPS antenna facing up with nothing metal above it
-- keep the USB-C port reachable for charging and flashing
+A fossil star, about 129 x 120 x 55 mm, printed as two halves. Files are in
+`3d-model/enclosure/`.
+
+| part | what it does |
+|---|---|
+| `star-front` | screen window ringed by thorns, a ledge for the glass, a round pocket for the board, USB-C slot at the bottom |
+| `star-back` | space for the sensors and battery, three posts that hold the ring in, raised ridges on the back |
+| `pegs-x5` | five 5 mm pegs, one in each star point, join the halves |
+| `screen-retainer-ring` | C-shaped ring that presses in behind the board so the screen can't slide back |
+
+- print both halves with the flat joining face on the bed. The back half needs
+  tree supports inside the hollow
+- no magnets in the closure: they would sit next to the BNO085 and throw off
+  the compass
+- redo the figure-8 calibration once everything is inside. The sensor has to
+  be fixed in place, and the battery and wiring sit closer to it there
+- keep the BNO085 away from the onboard speaker's magnet and the battery leads
+- GPS antenna facing the sky side with nothing metal above it
+
+Not checked on a print yet:
+
+- the board pocket is 42.8 mm across; the board's real diameter still needs
+  measuring
+- the ring is 3.5 mm tall, which assumes the screen plus board is 11.3 mm
+  thick including the glass
+- there is no hole for the power button yet

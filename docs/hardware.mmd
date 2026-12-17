@@ -1,0 +1,23 @@
+flowchart LR
+    USB["USB-C<br/>charging + code upload"]
+    BAT["3.7V LiPo battery<br/>MX1.25 plug"]
+    GPS["M100 Mini GPS<br/>location + time"]
+    IMU["BNO085 motion sensor<br/>compass + gyro + tilt"]
+
+    subgraph BOARD["Waveshare ESP32-S3-Touch-LCD-1.46"]
+        direction TB
+        MCU["ESP32-S3<br/>star map + sky math"]
+        LCD["Round touchscreen<br/>412 x 412"]
+        RTC["Clock chip<br/>PCF85063"]
+        PWR["Charger, power button<br/>and battery gauge"]
+        MCU -->|QSPI| LCD
+        MCU <-->|I2C| RTC
+        PWR --> MCU
+    end
+
+    USB --> PWR
+    BAT <--> PWR
+    GPS -->|"UART 115200<br/>TX to GPIO44, RX to GPIO43"| MCU
+    IMU -->|"UART 3 Mbaud<br/>SDA to GPIO1, SCL to GPIO3<br/>RST on GPIO12, PS1 to 3V3"| MCU
+    BOARD -.->|"5V + GND"| GPS
+    BOARD -.->|"3V3 + GND"| IMU

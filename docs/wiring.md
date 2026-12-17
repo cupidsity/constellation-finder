@@ -1,6 +1,10 @@
 # wiring
 
-Both sensors run off the board's 3V3 pin. Nothing connects to 5V.
+The GPS is powered from the header's 5V pin and the BNO085 from the 3V3 pin.
+
+![wiring schematic](img/wiring-schematic.png)
+
+The block diagram source is in [hardware.mmd](hardware.mmd).
 
 ## BNO085 to the board header
 
@@ -9,7 +13,7 @@ few seconds on the ESP32-S3.
 
 | BNO085 | board header | job in UART mode |
 |---|---|---|
-| VIN | 3V3 (shared with the GPS) | power |
+| VIN | 3V3 | power |
 | GND | GND | ground |
 | PS1 | 3V3 | PS1 high + PS0 low selects UART |
 | SDA | 1 (GPIO1) | sensor TX, board receives |
@@ -28,13 +32,19 @@ few seconds on the ESP32-S3.
 
 | GPS pad | board header |
 |---|---|
-| power (V / 5V) | 3V3 |
+| power (V / 5V) | 5V |
 | ground (G) | GND |
 | TX (T) | RXD (GPIO44) |
 | RX (R) | TXD (GPIO43) |
 
 - the data lines cross: GPS TX goes to the board's RX, GPS RX to the board's TX
-- the GPS power pad may be labeled 5V, but it accepts 3.3-5V
+- the GPS's listed input range is 3.3-5V. On the 5V pin it powers up and gets
+  a fix on battery too (USB unplugged)
+- the M100's lights: blue = power, red = fix. The red light flickers once it
+  has a position
+- if the screen says "no data from the GPS" while the red light flickers, the
+  T wire isn't making contact. The 1.27 mm header pins are small, so solder the
+  joint or use a jumper that grips the pin firmly
 - match wires by the labels printed on the GPS board, not by cable color
 - TXD (GPIO43) carries the chip's boot messages for a moment at power-on.
   The GPS should ignore them; if it ever causes trouble, move the GPS to
@@ -42,9 +52,7 @@ few seconds on the ESP32-S3.
 
 ## rules
 
-1. the header has only **one 3V3 pin** and both sensors need it: run 3V3 and
-   GND to a breadboard rail and power both sensors from there (or splice the
-   two power wires into one jumper)
+1. GPS power goes to the 5V pin, BNO085 power (VIN and PS1) to the 3V3 pin
 2. all grounds together (the header has three GND pins, use any)
 3. wire and test on USB power first, add the battery last
 4. check the LiPo plug polarity before plugging it in

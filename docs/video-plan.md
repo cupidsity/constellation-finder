@@ -25,8 +25,8 @@ Shots:
 Story: enclosure design, printing on the Bambu Lab printer, then a real-world
 demo finding a constellation.
 
-Look: compact retro handheld, ivory and gold, engraved stars, constellation
-patterns and astronomical details.
+Look: a desert dune fossil star. Sandstone color, raised ridges and veins,
+thorns around the screen holding it like a gem setting.
 
 Shots:
 

@@ -14,6 +14,22 @@ Espressif). Bench-test one part at a time, then build the app.
 
 Pin numbers are in [../docs/wiring.md](../docs/wiring.md).
 
+## reading the finder's screen
+
+- **three hearts at the top**: compass calibration, 0 to 3. Three mint hearts
+  means the pointing can be trusted. Fewer: move the device in a figure-8,
+  away from metal and magnets
+- **"GPS" or "saved spot"**: whether the place comes from a live fix or the
+  last one saved
+- **dotted line with N, E, S, W**: the horizon. Stars below it are hidden by
+  the ground right now
+- **heart in the middle**: the constellation nearest to it is highlighted and
+  named on the ribbon
+- **arrow**: after picking a constellation with BOOT, turn the way it points
+- **bottom line**: where the device is pointing (compass direction and degrees
+  up)
+- hold the power button for 2 seconds, then let go, to switch off
+
 Desktop checks in `../tools/` (no board needed):
 - `sky_test.cpp`: sidereal time, star positions, screen projection, NMEA parsing
 - `battery_test.cpp`: battery percent and the charging guess

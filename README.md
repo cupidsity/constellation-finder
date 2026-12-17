@@ -1,21 +1,13 @@
 # constellation-finder
 
-A handheld, offline constellation finder. Pick a constellation on a round
-touchscreen and the device tells you which way to turn and how far to tilt
-until you're pointing at it. GPS gives location and time, a 9-axis IMU gives
-the device's orientation, and everything runs on the device with no internet
-connection.
+A handheld, offline constellation finder. Hold it up and the round screen
+shows the stars behind it and names the constellation in the middle. Or pick a
+constellation and an arrow tells you which way to turn until you're pointing
+at it. GPS gives location and time, a 9-axis IMU gives the device's
+orientation, and everything runs on the device with no internet connection.
 
-Being built in two parts: electronics + software first, then a custom
-3D-printed enclosure.
-
-## status
-
-- [x] parts chosen, power plan settled (2026-12-14)
-- [ ] wiring + bench tests (I2C scan, GPS, IMU, touchscreen)
-- [x] firmware: star database, coordinate math, guidance UI (first version, 2026-12-16)
-- [ ] enclosure CAD + prints
-- [ ] field test under the night sky
+Built in two parts: electronics + software first, then a custom 3D-printed
+enclosure shaped like a fossil star.
 
 ## hardware
 
@@ -27,31 +19,74 @@ Being built in two parts: electronics + software first, then a custom
 | 3.7V LiPo with MX1.25 2-pin plug | portable power |
 | 3D-printed enclosure | housing (part 2) |
 
-The original plan also had a 5V boost converter and a separate charging
-module. Neither is needed: the GPS runs on 3.3V and the board charges the
-battery itself. Details in [docs/hardware.md](docs/hardware.md).
+How the parts connect:
 
-## how it works (planned)
+```mermaid
+flowchart LR
+    USB["USB-C<br/>charging + code upload"]
+    BAT["3.7V LiPo battery<br/>MX1.25 plug"]
+    GPS["M100 Mini GPS<br/>location + time"]
+    IMU["BNO085 motion sensor<br/>compass + gyro + tilt"]
 
-1. GPS gives latitude, longitude and UTC time.
-2. Local sidereal time plus each star's right ascension and declination give
-   its altitude and azimuth for this place and moment.
-3. The BNO085 gives the device's heading (corrected for magnetic declination)
-   and tilt.
-4. The screen shows the difference: turn left or right, tilt up or down,
-   until the device lines up with the constellation.
+    subgraph BOARD["Waveshare ESP32-S3-Touch-LCD-1.46"]
+        direction TB
+        MCU["ESP32-S3<br/>star map + sky math"]
+        LCD["Round touchscreen<br/>412 x 412"]
+        RTC["Clock chip<br/>PCF85063"]
+        PWR["Charger, power button<br/>and battery gauge"]
+        MCU -->|QSPI| LCD
+        MCU <-->|I2C| RTC
+        PWR --> MCU
+    end
+
+    USB --> PWR
+    BAT <--> PWR
+    GPS -->|"UART 115200<br/>TX to GPIO44, RX to GPIO43"| MCU
+    IMU -->|"UART 3 Mbaud<br/>SDA to GPIO1, SCL to GPIO3<br/>RST on GPIO12, PS1 to 3V3"| MCU
+    BOARD -.->|"5V + GND"| GPS
+    BOARD -.->|"3V3 + GND"| IMU
+```
+
+Pin-by-pin wiring (more in [docs/wiring.md](docs/wiring.md)):
+
+![wiring schematic](docs/img/wiring-schematic.png)
+
+## how it works
+
+The finder answers three questions, then looks up the answer in a star map
+stored on the board.
+
+1. **Where are you?** GPS gives the spot on Earth, which decides what part of
+   the sky is overhead.
+2. **What time is it?** The sky turns about 15 degrees an hour, so the clock
+   (set by GPS, kept by the onboard clock chip) says how far it has turned.
+3. **Which way are you pointing?** The BNO085 combines a compass, a gyroscope
+   and a tilt sensor to give the direction the back of the device is aimed,
+   corrected to true north.
+
+From those it works out which patch of sky is behind the screen and draws it,
+using a built-in catalog of about 1,600 stars and 88 constellations. The
+screen acts like a window onto the sky behind it.
+
+- **Identify:** the constellation nearest the center is highlighted and named.
+- **Find:** pick a constellation and an arrow shows which way to turn until
+  it is centered.
+
+There is no camera and no internet, so it works indoors, through clouds and
+in daylight.
 
 ## docs
 
 - [hardware](docs/hardware.md): parts, board pins, power plan
 - [wiring](docs/wiring.md): what connects where
-- [build log](docs/build-log.md): dated notes as the build goes
 - [video plan](docs/video-plan.md): story and shot list for both parts
 
 ## repo layout
 
 ```
-docs/       notes and wiring
-firmware/   Arduino sketches (bench tests first, then the app)
-cad/        enclosure files (part 2)
+docs/       notes, wiring and diagrams
+firmware/   Arduino sketches (bench tests first, then the app in finder/)
+tools/      desktop checks and the scripts that build the star data and fonts
+3d-model/   enclosure files to print (enclosure/)
+cad/        enclosure requirements and notes
 ```
